@@ -12,6 +12,51 @@ define(
     function ($, _, Handlebars, Tabs, buttonLabel, tooltipRenderer, xmlNsHandler) {
         'use strict';
 
+        const mathNamespace = 'http://www.w3.org/1998/Math/MathML';
+
+        function appendMathOperator(row, symbol, attribute) {
+            if (!symbol) {
+                return;
+            }
+            const operator = row.ownerDocument.createElementNS(mathNamespace, 'mo');
+            operator.setAttribute(attribute, 'true');
+            operator.textContent = symbol;
+            row.appendChild(operator);
+        }
+
+        // Chrome renders the explicit MathML operators for fences and separators.
+        function expandFencedMath(fenced) {
+            const openingFence = _.defaultTo(fenced.getAttribute('open'), '(').trim();
+            const closingFence = _.defaultTo(fenced.getAttribute('close'), ')').trim();
+            const separatorText = _.defaultTo(fenced.getAttribute('separators'), ',');
+            const separators = Array.from(separatorText.replace(/[ \t\r\n]/g, ''));
+            const lastSeparator = separators[separators.length - 1];
+            const operands = Array.from(fenced.children);
+            const doc = fenced.ownerDocument;
+            const row = doc.createElementNS(mathNamespace, 'mrow');
+            const operandRow = doc.createElementNS(mathNamespace, 'mrow');
+
+            for (const attribute of fenced.attributes) {
+                if (!['open', 'close', 'separators'].includes(attribute.name)) {
+                    row.setAttributeNodeNS(attribute.cloneNode());
+                }
+            }
+
+            appendMathOperator(row, openingFence, 'fence');
+            operands.forEach((operand, index) => {
+                if (index > 0 && separators.length) {
+                    const separator = separators[index - 1] || lastSeparator;
+                    appendMathOperator(operandRow, separator, 'separator');
+                }
+                operandRow.appendChild(operand);
+            });
+            if (operands.length) {
+                row.appendChild(operandRow);
+            }
+            appendMathOperator(row, closingFence, 'fence');
+            fenced.replaceWith(row);
+        }
+
         return function (options) {
             var self = this;
             var defaultOptions = {
@@ -167,6 +212,11 @@ define(
                     markup = elements.map((element) => {
                         var selectorContainer = document.createElement('div');
                         selectorContainer.appendChild(element);
+
+                        if (!templateData.authoring) {
+                            const fencedExpressions = selectorContainer.getElementsByTagNameNS(mathNamespace, 'mfenced');
+                            Array.from(fencedExpressions).forEach(expandFencedMath);
+                        }
 
                         // image wrap-left/wrap-right/centering
                         const figures = selectorContainer.querySelectorAll('figure');

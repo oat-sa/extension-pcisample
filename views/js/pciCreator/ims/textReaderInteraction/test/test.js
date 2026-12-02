@@ -37,13 +37,25 @@ define([
 
     QUnit.module('Text Reader Interaction');
 
-    QUnit.test('display and play', function (assert){
+    QUnit.test('display and play with fenced MathML', function (assert){
         var ready = assert.async();
         var $container = $('#outside-container');
+        var fixture = _.cloneDeep(itemData);
+        var interaction = _.find(fixture.body.elements, { typeIdentifier: 'textReaderInteraction' });
+        var pages = JSON.parse(interaction.properties.pages);
+
+        pages[0].content[0] += '<m:math><m:mfenced id="fenced-math" open="[" close="]" separators=";">' +
+            '<m:mfrac><m:mn>1</m:mn><m:mn>2</m:mn></m:mfrac><m:mi>x</m:mi></m:mfenced></m:math>';
+        interaction.properties.pages = JSON.stringify(pages);
         assert.equal($container.length, 1, 'the item container exists');
 
-        runner = qtiItemRunner('qti', itemData)
+        runner = qtiItemRunner('qti', fixture)
             .on('render', function (){
+                var operators = $container.find('#fenced-math mo').map(function () {
+                    return this.textContent;
+                }).get();
+
+                assert.deepEqual(operators, ['[', ';', ']'], 'the fences and separator are rendered');
                 ready();
             })
             .on('error', function (error){
