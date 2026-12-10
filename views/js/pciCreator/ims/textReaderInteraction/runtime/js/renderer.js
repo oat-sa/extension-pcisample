@@ -249,6 +249,27 @@ define(
                     });
                 }
 
+                if ($container && !templateData.authoring) {
+                    const math = $container[0].querySelector('math');
+                    if (math) {
+                        const typeset = function (MathJax) {
+                            if (MathJax && MathJax.Hub && $container[0].contains(math)) {
+                                MathJax.Hub.Queue(['Typeset', MathJax.Hub, $container[0]], function () {
+                                    if (data.pageHeight === 'auto') {
+                                        autoHeight(templateData.multiPages);
+                                    }
+                                });
+                            }
+                        };
+
+                        if (window.MathJax) {
+                            typeset(window.MathJax);
+                        } else if (typeof window.requirejs === 'function') {
+                            window.requirejs(['mathJax'], typeset);
+                        }
+                    }
+                }
+
                 this.options.$container.trigger('afterrenderpages.' + self.eventNs);
 
                 return this;
